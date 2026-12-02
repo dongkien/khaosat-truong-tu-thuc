@@ -81,9 +81,10 @@ var LINK_QUA = "";   // 1/11/2026: bỏ bốc thăm quà theo khuyến nghị c�
 /* ============================================================= */
 
 var THUOC_TINH = [
-  ["hocphi", "Học phí/năm", ["200 triệu đồng", "300 triệu đồng", "400 triệu đồng", "500 triệu đồng"]],
-  ["siso", "Sĩ số lớp", ["35 học sinh", "28 học sinh", "20 học sinh"]],
-  ["hocthuat", "Chất lượng học thuật", ["Trung bình khá", "Khá", "Thuộc nhóm tốt nhất thành phố"]],
+  ["hocphi", "Học phí/năm", ["150 triệu đồng", "250 triệu đồng", "350 triệu đồng", "500 triệu đồng", "700 triệu đồng"]],
+  ["siso", "Sĩ số lớp", ["30 học sinh", "25 học sinh", "20 học sinh"]],
+  ["tienganh", "Chương trình tiếng Anh", ["8 tiết/tuần, chủ yếu giáo viên Việt Nam", "10-12 tiết/tuần, khoảng một nửa do giáo viên nước ngoài dạy",
+                                          "Trên 15 tiết/tuần, chủ yếu giáo viên nước ngoài"]],
   ["kenh", "Kênh liên lạc với trường", ["Mỗi việc một kênh riêng (giáo viên, kế toán, xe, bán trú)",
                                        "Một đầu mối cho mọi việc (một ứng dụng hoặc Zalo OA)"]],
   ["ngoaigio", "Phản hồi ngoài giờ", ["Không có, chỉ trả lời trong giờ hành chính", "Nhân viên trực, trả lời trong 24 giờ",
@@ -99,6 +100,7 @@ var KB = {
   3: "Trường X có một ứng dụng phụ huynh duy nhất cho mọi dịch vụ. Anh/chị gửi một tin nhắn trong ứng dụng; nhân viên chăm sóc phụ huynh tiếp nhận và điều phối giáo viên chủ nhiệm, tổ xe đưa đón và văn phòng học vụ. Nhân viên trả lời trong giờ hành chính.",
   4: "Trường X có một ứng dụng phụ huynh duy nhất cho mọi dịch vụ, có trợ lý AI. Anh/chị gửi một tin nhắn; trợ lý AI trả lời ngay, hủy chuyến xe, gửi lịch học bù và báo giáo viên chủ nhiệm; nhân viên chăm sóc phụ huynh kiểm tra lại và liên hệ anh/chị khi cần."
 };
+var SO_LUOT = 5;   // 2/12/2026: rút từ 8 lượt, bỏ hai thang chấm điểm mỗi lượt (chạy thử: quá dài, lặp lại)
 var DY = ["Hoàn toàn không đồng ý", "Hoàn toàn đồng ý"];
 // Thử nghiệm thông tin 2x2 (H5): ô 1 = vận hành AI (tt_a = 1) hoặc giả dược bán trú; ô 2 = quyền dữ liệu (tt_b = 1) hoặc giả dược xe đưa đón.
 // Bốn đoạn cân độ dài; đoạn quyền dữ liệu bám Điều 4 khoản 1, khoản 5 và Điều 24 khoản 2 Luật 91/2025/QH15 (đã đối chiếu toàn văn 31/10/2026).
@@ -117,7 +119,7 @@ var WTP = [[1, "Không đồng ý, kể cả khi miễn phí"], [2, "0 đồng (
 // ---------- Khởi tạo phiên: phân ngẫu nhiên phiên bản, thứ tự thuộc tính ----------
 function rid() { var a = new Uint32Array(2); crypto.getRandomValues(a); return "W" + a[0].toString(36) + a[1].toString(36); }
 function shuffle(a) { for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
-var PB = 1 + Math.floor(Math.random() * 20);
+var PB = 1 + Math.floor(Math.random() * Object.keys(THIET_KE_WEB).length);   // 100 phiên bản từ 2/12/2026
 var TK = THIET_KE_WEB[String(PB)];
 var THUTU = shuffle([0, 1, 2, 3, 4, 5, 6]);
 var R = { id: rid(), phienban: PB, nhom_kichban: TK.nhom, thutu_thuoctinh: THUTU.map(function (j) { return THUOC_TINH[j][0]; }).join("|"),
@@ -137,7 +139,13 @@ function scale(name, n, ends) {
   for (var k = 1; k <= n; k++) s += '<label><input type="radio" name="' + name + '" value="' + k + '">' + k + "</label>";
   return s + '</div><div class="ends"><span>' + ends[0] + "</span><span>" + ends[1] + "</span></div>";
 }
-function q(text, html) { return '<p class="q">' + text + "</p>" + html; }
+// Câu hỏi được đánh số liên tục toàn bài (2/12/2026); số gắn theo ô trả lời nên quay lại trang vẫn giữ số cũ.
+var SO_CAU = {}, DEM_CAU = 0;
+function q(text, html) {
+  if (!(html in SO_CAU)) SO_CAU[html] = ++DEM_CAU;
+  return '<p class="q">Câu ' + SO_CAU[html] + ". " + text + "</p>" + html;
+}
+function q0(text, html) { return '<p class="q">' + text + "</p>" + html; }   // câu không đánh số (đồng ý tham gia)
 function val(name) { var e = document.querySelector('input[name="' + name + '"]:checked'); return e ? e.value : null; }
 
 // ---------- Các trang ----------
@@ -145,12 +153,12 @@ var PAGES = [];
 PAGES.push({ id: "dongy", render: function () {
   return '<div class="card"><img class="logo" src="logo_ftu.png" alt="Trường Đại học Ngoại thương, Foreign Trade University"><h1>Thư mời tham gia khảo sát</h1>' +
     "<p>Nhóm nghiên cứu của Trường Đại học Ngoại thương mời anh/chị tham gia một khảo sát về cách phụ huynh lựa chọn trường tư thục và đánh giá dịch vụ liên lạc giữa nhà trường và gia đình.</p>" +
-    "<p>Khảo sát mất khoảng 10 phút. Anh/chị sẽ so sánh 8 cặp trường giả định, trả lời một tình huống ngắn, rồi đọc hai đoạn thông tin ngắn và trả lời vài câu cuối. Không có câu trả lời đúng hay sai.</p>" +
+    "<p>Khảo sát mất khoảng 10 phút. Anh/chị sẽ so sánh 5 cặp trường giả định, trả lời một tình huống ngắn, rồi đọc hai đoạn thông tin ngắn và trả lời vài câu cuối. Không có câu trả lời đúng hay sai.</p>" +
     (LINK_QUA ? "<p>Làm xong khảo sát, anh/chị có thể để lại số điện thoại để <b>bốc thăm 20 thẻ quà tặng, mỗi thẻ 200.000 đồng</b>. Số điện thoại ghi ở một biểu mẫu riêng, nên nhóm nghiên cứu không biết câu trả lời nào là của ai.</p>" : "") +
     "<p>Việc tham gia là <b>tự nguyện và ẩn danh</b>. Chúng tôi không thu họ tên, số điện thoại, tên trường của con hay địa chỉ IP. Dữ liệu chỉ dùng cho mục đích nghiên cứu, được xử lý theo Luật Bảo vệ dữ liệu cá nhân 2025 và chỉ được công bố ở dạng tổng hợp. Anh/chị có thể dừng bất cứ lúc nào.</p>" +
     "<p>Nhà trường của con anh/chị không xem được câu trả lời của từng người. Tham gia hay không <b>không ảnh hưởng gì đến con anh/chị ở trường</b>.</p>" +
     '<p class="muted">Liên hệ: TS. Đỗ Ngọc Kiên, Trường Đại học Ngoại thương (dongockien@ftu.edu.vn).</p>' +
-    q("Anh/chị có đồng ý tham gia không?", radio("dongy", [[1, "Tôi đồng ý tham gia"], [0, "Tôi không đồng ý"]])) + "</div>";
+    q0("Anh/chị có đồng ý tham gia không?", radio("dongy", [[1, "Tôi đồng ý tham gia"], [0, "Tôi không đồng ý"]])) + "</div>";
 }, check: function () { return val("dongy") !== null; }, save: function () { R.dongy = +val("dongy"); },
    next: function () { return R.dongy === 1 ? null : "ket_thuc_som"; } });
 
@@ -162,10 +170,12 @@ PAGES.push({ id: "loc", render: function () {
 
 PAGES.push({ id: "thongtin", render: function () {
   var h = '<div class="card"><h2>Thông tin chung</h2>' +
-    q("Con anh/chị (con lớn nhất đang đi học) học cấp nào?", radio("con_cap", [[1, "Tiểu học"], [2, "Trung học cơ sở"], [3, "Trung học phổ thông"]])) +
-    q("Hiện con học trường công lập hay tư thục?", radio("dang_hoc_tu", [[0, "Công lập"], [1, "Tư thục"]])) +
-    q("Thu nhập bình quân của hộ gia đình mỗi tháng", radio("thunhap", [[1, "Dưới 15 triệu"], [2, "15-30 triệu"], [3, "30-50 triệu"], [4, "50-80 triệu"], [5, "80-120 triệu"], [6, "Trên 120 triệu"]])) +
-    q("Anh/chị dùng ứng dụng số (ngân hàng, mua sắm, học tập) thường xuyên đến đâu?", scale("dung_so", 5, ["Rất ít", "Hằng ngày, nhiều ứng dụng"])) + "</div>";
+    q("Con anh/chị đang học ở trường tư thục nói trên học cấp nào? (Nếu có nhiều con đang học ở trường này, xin chọn con lớn nhất.)",
+      radio("con_cap", [[1, "Tiểu học"], [2, "Trung học cơ sở"], [3, "Trung học phổ thông"]])) +
+    q("Thu nhập bình quân của hộ gia đình mỗi tháng", radio("thunhap", [[1, "Dưới 50 triệu"], [2, "50-80 triệu"], [3, "80-120 triệu"], [4, "120-200 triệu"],
+      [5, "200-300 triệu"], [6, "300-500 triệu"], [7, "Trên 500 triệu"], [99, "Không muốn trả lời"]])) +
+    q("Anh/chị dùng ứng dụng trên điện thoại (ngân hàng, mua sắm, học tập của con) thường xuyên đến đâu?",
+      radio("dung_so", [[1, "Hiếm khi"], [2, "Vài lần một tháng"], [3, "Vài lần một tuần"], [4, "Hằng ngày"], [5, "Nhiều lần mỗi ngày"]])) + "</div>";
   h += '<div class="card"><h2>Ý kiến về AI và dữ liệu</h2><p class="muted">Mức độ đồng ý của anh/chị với từng ý sau (1 = hoàn toàn không đồng ý, 7 = hoàn toàn đồng ý).</p>' +
     q("AI giúp các dịch vụ trả lời nhanh hơn", scale("thaido_ai_1", 7, DY)) +
     q("Tôi sẵn lòng nhận câu trả lời từ trợ lý AI nếu có nhân viên kiểm tra lại", scale("thaido_ai_2", 7, DY)) +
@@ -175,26 +185,24 @@ PAGES.push({ id: "thongtin", render: function () {
     q("Tôi lo ngại dữ liệu của con bị dùng vào quảng cáo", scale("longai_dl_2", 7, DY)) +
     q("Tôi muốn biết rõ dữ liệu của con được lưu ở đâu, ai được xem", scale("longai_dl_3", 7, DY)) + "</div>";
   return h;
-}, fields: ["con_cap", "dang_hoc_tu", "thunhap", "dung_so", "thaido_ai_1", "thaido_ai_2", "thaido_ai_3", "longai_dl_1", "longai_dl_2", "longai_dl_3", "chuy1"] });
+}, fields: ["con_cap", "thunhap", "dung_so", "thaido_ai_1", "thaido_ai_2", "thaido_ai_3", "longai_dl_1", "longai_dl_2", "longai_dl_3", "chuy1"] });
 
 PAGES.push({ id: "huongdan_cj", render: function () {
   return '<div class="card"><h2>Phần 1: Chọn trường</h2>' +
-    "<p>Tiếp theo là <b>8 lượt</b>. Mỗi lượt có hai trường giả định A và B. Hai trường <b>giống nhau ở mọi điểm không được nêu</b> (vị trí, cơ sở vật chất, chương trình...).</p>" +
-    "<p>Ở mỗi lượt, xin chọn trường anh/chị muốn cho con học, rồi chấm điểm mức độ muốn cho con học ở từng trường. Kể cả khi chưa hài lòng với cả hai, xin vẫn chọn trường tốt hơn.</p>" +
+    "<p>Tiếp theo là <b>" + SO_LUOT + " lượt</b>. Mỗi lượt có hai trường giả định A và B. Hai trường <b>giống nhau ở mọi điểm không được nêu</b> (vị trí, cơ sở vật chất, các môn học khác...).</p>" +
+    "<p>Ở mỗi lượt, xin chọn trường anh/chị muốn cho con học. Kể cả khi chưa hài lòng với cả hai, xin vẫn chọn trường tốt hơn.</p>" +
     "<p>Đặc điểm nào hai trường giống nhau thì dòng đó để nền trắng; các dòng có màu là chỗ hai trường khác nhau.</p></div>";
 } });
 
-for (var t = 1; t <= 8; t++) (function (t) {
+for (var t = 1; t <= SO_LUOT; t++) (function (t) {
   PAGES.push({ id: "luot_" + t, render: function () {
     var A = TK.luot[t - 1][0], B = TK.luot[t - 1][1];
     var rows = THUTU.map(function (j) {
       return "<tr" + (A[j] === B[j] ? ' class="trung"' : "") + "><th>" + THUOC_TINH[j][1] + "</th><td class=\"ca\">" + THUOC_TINH[j][2][A[j]] + "</td><td class=\"cb\">" + THUOC_TINH[j][2][B[j]] + "</td></tr>"; }).join("");
-    return '<div class="card"><h2>Lượt ' + t + "/8</h2>" +
+    return '<div class="card"><h2>Lượt ' + t + "/" + SO_LUOT + "</h2>" +
       '<table class="cj"><thead><tr><th></th><td class="ca">Trường A</td><td class="cb">Trường B</td></tr></thead><tbody>' + rows + "</tbody></table>" +
-      q("Anh/chị chọn trường nào?", '<div class="ab"><label class="ca"><input type="radio" name="chon_' + t + '" value="A">Trường A</label><label class="cb"><input type="radio" name="chon_' + t + '" value="B">Trường B</label></div>') +
-      '<div class="khoi ca">' + q("Mức độ muốn cho con học ở <b>Trường A</b>", scale("diemA_" + t, 7, ["Rất không muốn", "Rất muốn"])) + "</div>" +
-      '<div class="khoi cb">' + q("Mức độ muốn cho con học ở <b>Trường B</b>", scale("diemB_" + t, 7, ["Rất không muốn", "Rất muốn"])) + "</div></div>";
-  }, fields: ["chon_" + t, "diemA_" + t, "diemB_" + t], raw: ["chon_" + t] });
+      q("Anh/chị chọn trường nào?", '<div class="ab"><label class="ca"><input type="radio" name="chon_' + t + '" value="A">Trường A</label><label class="cb"><input type="radio" name="chon_' + t + '" value="B">Trường B</label></div>') + "</div>";
+  }, fields: ["chon_" + t], raw: ["chon_" + t] });
 })(t);
 
 PAGES.push({ id: "kichban", render: function () {
